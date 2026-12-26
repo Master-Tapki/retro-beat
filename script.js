@@ -1,16 +1,11 @@
 const JAMENDO_CLIENT_ID='56d30c95';
 const API_URL='https://api.jamendo.com/v3.0/tracks/';
 const DEFAULT_RADIO=[
-{name:'SomaFM Groove Salad',desc:'Ambient/Electronic',url:'https://ice1.somafm.com/groovesalad-128-mp3',icon:'🎧'},
-{name:'SomaFM Drone Zone',desc:'Ambient/Atmospheric',url:'https://ice1.somafm.com/dronezone-128-mp3',icon:'🌌'},
-{name:'SomaFM Lush',desc:'Beautiful/Melodic',url:'https://ice1.somafm.com/lush-128-mp3',icon:'💚'},
-{name:'SomaFM Def Con Radio',desc:'Electronic/Hacker',url:'https://ice1.somafm.com/defcon-128-mp3',icon:'💻'},
-{name:'SomaFM Secret Agent',desc:'Spy/Jazz',url:'https://ice1.somafm.com/secretagent-128-mp3',icon:'🕵️'},
-{name:'SomaFM Underground 80s',desc:'80s Synth',url:'https://ice1.somafm.com/u80s-128-mp3',icon:'🕹️'},
-{name:'SomaFM Beat Blender',desc:'Downtempo',url:'https://ice1.somafm.com/beatblender-128-mp3',icon:'🎛️'},
-{name:'SomaFM Metal Detector',desc:'Metal',url:'https://ice1.somafm.com/metal-128-mp3',icon:'🎸'},
-{name:'Radio Paradise',desc:'Eclectic',url:'https://stream.radioparadise.com/mp3-192',icon:'🏝️'},
-{name:'Radio Paradise Mellow',desc:'Chill',url:'https://stream.radioparadise.com/mellow-192',icon:'🌅'}
+{name:'Radio Paradise Main',desc:'Eclectic',url:'https://stream.radioparadise.com/mp3-192',icon:'🏝️'},
+{name:'Radio Paradise Mellow',desc:'Chill',url:'https://stream.radioparadise.com/mellow-192',icon:'🌅'},
+{name:'Radio Paradise Rock',desc:'Rock',url:'https://stream.radioparadise.com/rock-192',icon:'🎸'},
+{name:'Radio Paradise World',desc:'World',url:'https://stream.radioparadise.com/world-etc-192',icon:'🌍'},
+{name:'Radio Paradise Global',desc:'Global',url:'https://stream.radioparadise.com/global-192',icon:'🌐'}
 ];
 const GALLERY_URL='https://gist.githubusercontent.com/winamp-gallery/raw/skins.json';
 const FALLBACK_GALLERY=[
