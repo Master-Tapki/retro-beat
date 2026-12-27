@@ -64,7 +64,6 @@ const backupBtn=$('backupBtn'),backupModal=$('backupModal'),backupModalCloseBtn=
 const backupExportBtn=$('backupExportBtn'),backupImportBtn=$('backupImportBtn');
 const backupFileInput=$('backupFileInput'),backupResetBtn=$('backupResetBtn');
 const loadMilkBtn=$('loadMilkBtn');
-
 let tracks=[],currentIndex=-1,isPlaying=false,shuffleMode=false,repeatMode='off';
 let playQueue=[],currentPlaylistContext=null,isRadio=false,currentRadioIndex=-1;
 let favorites=JSON.parse(localStorage.getItem('favorites')||'[]');
@@ -104,7 +103,6 @@ const SKINS=[
 {id:'aqua',name:'AQUA',preview:{bg:'#a8c0d0',titleBar:'#80a8c8',lcd:'#0a2a3a',accent:'#ff6600',body:'#d8e8f4'}},
 {id:'terminal',name:'TERMINAL',preview:{bg:'#000000',titleBar:'#0a2a0a',lcd:'#001a00',accent:'#00ff00',body:'#0a1a0a'}}
 ];
-
 function formatTime(s){if(!s||isNaN(s))return'00:00';const m=Math.floor(s/60).toString().padStart(2,'0');const sec=Math.floor(s%60).toString().padStart(2,'0');return`${m}:${sec}`}
 function escapeHtml(s){if(!s)return'';return s.replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 function showToast(msg){toastEl.textContent=msg;toastEl.classList.add('show');clearTimeout(showToast._t);showToast._t=setTimeout(()=>toastEl.classList.remove('show'),2500)}
@@ -124,13 +122,11 @@ customSkins.forEach(applyCustomSkin);
 skinBtn.addEventListener('click',()=>{renderSkinGrid();skinModal.classList.remove('hidden')});
 skinModalCloseBtn.addEventListener('click',()=>skinModal.classList.add('hidden'));
 skinModal.addEventListener('click',e=>{if(e.target===skinModal)skinModal.classList.add('hidden')});
-
 async function loadGallery(){galleryGrid.innerHTML='<div class="pl-loading">Loading...</div>';let skins=FALLBACK_GALLERY;try{const r=await fetch(GALLERY_URL,{cache:'no-store'});if(r.ok){const data=await r.json();if(Array.isArray(data)&&data.length>0)skins=data}}catch(e){}renderGallery(skins)}
 function renderGallery(skins){galleryGrid.innerHTML='';skins.forEach(skin=>{const item=document.createElement('div');item.className='gallery-item';const p=skin.preview||{bg:skin.vars?.['--bg-app']||'#232323',titleBar:skin.vars?.['--bg-titlebar']||'#3a3a4a',lcd:skin.vars?.['--lcd-color']||'#00ff00',accent:skin.vars?.['--accent']||'#ff8800',body:skin.vars?.['--bg-panel']||'#2a2a2a'};item.innerHTML=`<div class="gallery-preview" style="background:linear-gradient(135deg,${p.body},${p.bg});position:relative"><div style="position:absolute;top:0;left:0;right:0;height:10px;background:${p.titleBar}"></div><div style="position:absolute;top:14px;left:8px;right:8px;height:12px;background:${p.lcd};box-shadow:0 0 8px ${p.accent}"></div><div style="position:absolute;bottom:8px;left:8px;width:20px;height:6px;background:${p.accent}"></div></div><div class="gallery-name">${escapeHtml(skin.name)}</div><div class="gallery-author">by ${escapeHtml(skin.author||'unknown')}</div>`;item.addEventListener('click',()=>{const ns={id:'gallery-'+skin.id,name:skin.name,vars:skin.vars,preview:skin.preview};const ex=customSkins.findIndex(s=>s.id===ns.id);if(ex>=0)customSkins[ex]=ns;else customSkins.push(ns);localStorage.setItem('customSkins',JSON.stringify(customSkins));applyCustomSkin(ns);applySkin(ns.id);galleryModal.classList.add('hidden');skinModal.classList.remove('hidden');renderSkinGrid();showToast(`GALLERY: ${skin.name}`)});galleryGrid.appendChild(item)})}
 galleryBtn.addEventListener('click',()=>{galleryModal.classList.remove('hidden');loadGallery()});
 galleryModalCloseBtn.addEventListener('click',()=>galleryModal.classList.add('hidden'));
 galleryModal.addEventListener('click',e=>{if(e.target===galleryModal)galleryModal.classList.add('hidden')});
-
 function getAllRadio(){return[...DEFAULT_RADIO,...customRadio.map((r,i)=>({...r,custom:true,customIndex:i}))]}
 function renderRadioList(){radioList.innerHTML='';const all=getAllRadio();all.forEach((s,i)=>{const item=document.createElement('div');item.className='radio-item'+(i===currentRadioIndex&&isRadio?' playing':'');item.innerHTML=`<span class="radio-icon">${s.icon||'📻'}</span><div class="radio-info"><div class="radio-name">${escapeHtml(s.name)}</div><div class="radio-desc">${escapeHtml(s.desc||'custom')}</div></div><span class="radio-status">${i===currentRadioIndex&&isRadio?'▶ LIVE':'LIVE'}</span>${s.custom?'<button class="radio-delete">✕</button>':''}`;if(s.custom){item.querySelector('.radio-delete').addEventListener('click',e=>{e.stopPropagation();customRadio.splice(s.customIndex,1);saveCustomRadio();renderRadioList();showToast('STATION REMOVED')})}item.addEventListener('click',()=>playRadio(i));radioList.appendChild(item)})}
 function playRadio(i){const s=getAllRadio()[i];if(!s)return;currentRadioIndex=i;isRadio=true;currentIndex=-1;tracks=[];audio.src=s.url;audio.volume=volumeBar.value/100;audio.play().then(()=>{isPlaying=true;playBtn.textContent='⏸';if(!eqConnected)initAudioContext();startVisualizer()}).catch(e=>{showToast('RADIO ERROR')});trackTitleEl.textContent=`📻 ${s.name}`;trackArtistEl.textContent=(s.desc||'LIVE')+' • LIVE';npTitleEl.textContent=s.name;npArtistEl.textContent=s.desc||'LIVE';coverEl.src='https://via.placeholder.com/100/000/00ff00?text='+encodeURIComponent(s.icon||'📻');progressBar.value=0;progressBar.disabled=true;currentTimeEl.textContent='LIVE';durationEl.textContent='∞';radioModal.classList.add('hidden');renderRadioList();showToast(`📻 ${s.name}`)}
@@ -138,61 +134,10 @@ addRadioBtn.addEventListener('click',()=>{const n=newRadioName.value.trim(),u=ne
 radioBtn.addEventListener('click',()=>{renderRadioList();radioModal.classList.remove('hidden')});
 radioModalCloseBtn.addEventListener('click',()=>radioModal.classList.add('hidden'));
 radioModal.addEventListener('click',e=>{if(e.target===radioModal)radioModal.classList.add('hidden')});
-
-async function fetchWithProxy(targetUrl){
-    for(const proxy of CORS_PROXIES){
-        try{
-            const url=proxy+encodeURIComponent(targetUrl);
-            const r=await fetch(url,{signal:AbortSignal.timeout(8000)});
-            if(!r.ok)continue;
-            const text=await r.text();
-            return JSON.parse(text);
-        }catch(e){continue}
-    }
-    throw new Error('All proxies failed');
-}
-
-async function loadTracks(q=''){
-    try{
-        const p=new URLSearchParams({client_id:JAMENDO_CLIENT_ID,format:'json',limit:20,include:'musicinfo',audioformat:'mp32',order:'popularity_total'});
-        if(q)p.append('search',q);else p.append('tags','pop');
-        const targetUrl=`${API_URL}?${p}`;
-        const d=await fetchWithProxy(targetUrl);
-        return (d.results||[]).map(t=>({...t,source:'jamendo'}));
-    }catch(e){console.error('Jamendo error:',e);return[]}
-}
-
-async function searchRadioBrowser(q){
-    if(!q||!q.trim())return[];
-    try{
-        const r=await fetch(`${RADIO_API}/stations/search?name=${encodeURIComponent(q)}&limit=15&hidebroken=true`);
-        if(!r.ok)return[];
-        const stations=await r.json();
-        return stations.filter(s=>s.url_resolved).map(s=>({
-            id:'radio-'+s.stationuuid,
-            name:s.name,
-            artist_name:s.country||'Radio',
-            audio:s.url_resolved,
-            image:s.favicon||'https://via.placeholder.com/200/232323/ff8800?text=📻',
-            source:'radio',
-            isRadio:true
-        }));
-    }catch(e){console.error('RadioBrowser:',e);return[]}
-}
-
-async function searchAllSources(q){
-    showToast('🔍 Поиск...');
-    const [jam,radio]=await Promise.allSettled([loadTracks(q),searchRadioBrowser(q)]);
-    const j=jam.status==='fulfilled'?jam.value:[];
-    const r=radio.status==='fulfilled'?radio.value:[];
-    const all=[...j,...r];
-    if(all.length===0){showToast('❌ Ничего не найдено');return}
-    tracks=all;
-    currentPlaylistContext='search';
-    renderTrackCards(tracksList,tracks,'search');
-    showToast(`✅ Музыка:${j.length} Радио:${r.length}`);
-}
-
+async function fetchWithProxy(targetUrl){for(const proxy of CORS_PROXIES){try{const url=proxy+encodeURIComponent(targetUrl);const r=await fetch(url,{signal:AbortSignal.timeout(8000)});if(!r.ok)continue;const text=await r.text();return JSON.parse(text)}catch(e){continue}}throw new Error('All proxies failed')}
+async function loadTracks(q=''){try{const p=new URLSearchParams({client_id:JAMENDO_CLIENT_ID,format:'json',limit:20,include:'musicinfo',audioformat:'mp32',order:'popularity_total'});if(q)p.append('search',q);else p.append('tags','pop');const targetUrl=`${API_URL}?${p}`;const d=await fetchWithProxy(targetUrl);return (d.results||[]).map(t=>({...t,source:'jamendo'}))}catch(e){console.error('Jamendo error:',e);return[]}}
+async function searchRadioBrowser(q){if(!q||!q.trim())return[];try{const r=await fetch(`${RADIO_API}/stations/search?name=${encodeURIComponent(q)}&limit=15&hidebroken=true`);if(!r.ok)return[];const stations=await r.json();return stations.filter(s=>s.url_resolved).map(s=>({id:'radio-'+s.stationuuid,name:s.name,artist_name:s.country||'Radio',audio:s.url_resolved,image:s.favicon||'https://via.placeholder.com/200/232323/ff8800?text=📻',source:'radio',isRadio:true}))}catch(e){console.error('RadioBrowser:',e);return[]}}
+async function searchAllSources(q){showToast('🔍 Поиск...');const [jam,radio]=await Promise.allSettled([loadTracks(q),searchRadioBrowser(q)]);const j=jam.status==='fulfilled'?jam.value:[];const r=radio.status==='fulfilled'?radio.value:[];const all=[...j,...r];if(all.length===0){showToast('❌ Ничего не найдено');return}tracks=all;currentPlaylistContext='search';renderTrackCards(tracksList,tracks,'search');showToast(`✅ Музыка:${j.length} Радио:${r.length}`)}
 function renderTrackCards(container,list,context){container.innerHTML='';if(list.length===0){container.innerHTML='<div class="pl-loading">Empty</div>';return}list.forEach((t,i)=>{const c=document.createElement('div');c.className='track-card';const isF=favorites.some(f=>f.id===t.id);const num=String(i+1).padStart(2,'0');const badge=t.source==='radio'?'📻':t.source==='jamendo'?'🎵':'';c.innerHTML=`<span class="track-index">${num}</span><img src="${t.image||'https://via.placeholder.com/100'}" onerror="this.src='https://via.placeholder.com/100'"><div class="track-info"><div class="title">${badge} ${escapeHtml(t.name)}</div><div class="artist">${escapeHtml(t.artist_name)}</div></div><div class="card-actions"><button class="like-btn ${isF?'liked':''}">${isF?'❤️':'🤍'}</button><button class="add-btn">➕</button></div>`;c.querySelector('.like-btn').addEventListener('click',e=>{e.stopPropagation();toggleFavorite(t,c.querySelector('.like-btn'))});c.querySelector('.add-btn').addEventListener('click',e=>{e.stopPropagation();openAddToPlaylistModal(t)});c.addEventListener('click',()=>playFromContext(list,i,context));container.appendChild(c)});highlightCurrent()}
 function highlightCurrent(){document.querySelectorAll('.track-card').forEach(c=>c.classList.remove('playing'));if(!isRadio&&currentIndex>=0&&tracks[currentIndex]){document.querySelectorAll('.track-card').forEach(c=>{const t=c.querySelector('.title')?.textContent;const a=c.querySelector('.artist')?.textContent;if(t&&t.includes(tracks[currentIndex].name)&&a===tracks[currentIndex].artist_name){c.classList.add('playing')}});const isF=favorites.some(f=>f.id===tracks[currentIndex].id);likeBtn.textContent=isF?'❤️':'🤍';likeBtn.classList.toggle('active',isF)}}
 function playFromContext(list,i,ctx){if(isRadio){isRadio=false;progressBar.disabled=false;currentRadioIndex=-1}tracks=[...list];currentPlaylistContext=ctx;buildQueue();playTrack(i)}
@@ -228,7 +173,6 @@ addToPlaylistBtn.addEventListener('click',()=>{if(isRadio){showToast('NOT AVAILA
 modalCloseBtn.addEventListener('click',()=>playlistModal.classList.add('hidden'));
 playlistModal.addEventListener('click',e=>{if(e.target===playlistModal)playlistModal.classList.add('hidden')});
 document.querySelectorAll('.pl-tab').forEach(tab=>{tab.addEventListener('click',()=>{document.querySelectorAll('.pl-tab').forEach(t=>t.classList.remove('active'));document.querySelectorAll('.pl-view').forEach(v=>v.classList.remove('active'));tab.classList.add('active');document.getElementById('tab-'+tab.dataset.tab).classList.add('active');if(tab.dataset.tab==='favorites')renderFavorites();if(tab.dataset.tab==='playlists'){renderPlaylists();if(currentPlaylistId)renderPlaylistDetail()}})});
-
 function dbToGain(db){return Math.pow(10,db/20)}
 function formatDb(db){return(db>0?'+':'')+db+'dB'}
 function formatBalance(v){return v===0?'C':v<0?'L'+Math.abs(v):'R'+v}
@@ -254,7 +198,6 @@ compressorToggle.addEventListener('click',()=>{fxState.compressorOn=!fxState.com
 [compThreshold,compRatio,compAttack,compRelease,compMakeup].forEach(s=>{s.addEventListener('input',()=>{fxState.compThreshold=parseInt(compThreshold.value);fxState.compRatio=parseFloat(compRatio.value);fxState.compAttack=parseInt(compAttack.value);fxState.compRelease=parseInt(compRelease.value);fxState.compMakeup=parseFloat(compMakeup.value);if(compressorNode){compressorNode.threshold.value=fxState.compThreshold;compressorNode.ratio.value=fxState.compRatio;compressorNode.attack.value=fxState.compAttack/1000;compressorNode.release.value=fxState.compRelease/1000;if(compressorGain)compressorGain.gain.value=dbToGain(fxState.compMakeup)}updateFxUI();saveFxState()})});
 fxBtn.addEventListener('click',()=>{fxPanel.classList.toggle('hidden');if(!fxPanel.classList.contains('hidden')){initAudioContext();updateFxUI()}});
 fxCloseBtn.addEventListener('click',()=>fxPanel.classList.add('hidden'));
-
 const VIS_BARS=22;
 function startVisualizer(){if(animationId)return;if(!analyser)initAudioContext();if(!analyser)return;const bl=analyser.frequencyBinCount,da=new Uint8Array(bl),tl=new Float32Array(analyserL.fftSize),tr=new Float32Array(analyserR.fftSize);function draw(now){animationId=requestAnimationFrame(draw);if(!isPlaying)return;analyserL.getFloatTimeDomainData(tl);analyserR.getFloatTimeDomainData(tr);let mL=0,mR=0;for(let i=0;i<tl.length;i++){const vl=Math.abs(tl[i]),vr=Math.abs(tr[i]);if(vl>mL)mL=vl;if(vr>mR)mR=vr}const vol=audio.volume,fL=Math.min(1,mL*vol),fR=Math.min(1,mR*vol);const nm=performance.now();if(fL>peakHoldL){peakHoldL=fL;peakHoldTimeL=nm}else if(nm-peakHoldTimeL>1000)peakHoldL=Math.max(0,peakHoldL-0.02);if(fR>peakHoldR){peakHoldR=fR;peakHoldTimeR=nm}else if(nm-peakHoldTimeR>1000)peakHoldR=Math.max(0,peakHoldR-0.02);peakL.style.clipPath=`inset(${(1-fL)*100}% 0 0 0)`;peakR.style.clipPath=`inset(${(1-fR)*100}% 0 0 0)`;analyser.getByteFrequencyData(da);if(savedVisMode==='bars')drawBars(da);else if(milkdropGL&&milkdropGL.supported){const dt=(now-visLastTime)/1000||0.016;visLastTime=now;milkdropGL.render(dt,da,getAccentColor())}else drawBars(da);if(!eqPanel.classList.contains('hidden'))drawFFT(da)}animationId=requestAnimationFrame(draw)}
 function drawBars(da){const w=visualizer.width,h=visualizer.height;visCtx.fillStyle='#000';visCtx.fillRect(0,0,w,h);visCtx.fillStyle='rgba(0,80,0,0.25)';for(let y=0;y<h;y+=6)visCtx.fillRect(0,y,w,1);const bw=w/VIS_BARS,g=1,st=Math.floor(da.length/VIS_BARS);for(let i=0;i<VIS_BARS;i++){let s=0;for(let j=0;j<st;j++)s+=da[i*st+j];const avg=s/st,bh=(avg/255)*h;const gr=visCtx.createLinearGradient(0,h,0,0);gr.addColorStop(0,'#ff0000');gr.addColorStop(0.3,'#ff4400');gr.addColorStop(0.5,'#ffaa00');gr.addColorStop(0.75,'#ffff00');gr.addColorStop(1,'#00ff00');visCtx.fillStyle=gr;const sh=2,sg=1,segs=Math.floor(bh/(sh+sg));for(let x=0;x<segs;x++){const y=h-(x+1)*(sh+sg);visCtx.fillRect(i*bw+g,y,bw-g*2,sh)}}visCtx.globalAlpha=0.25;visCtx.scale(1,-1);visCtx.translate(0,-h);visCtx.drawImage(visualizer,0,0,w,h/3,0,0,w,h/3);visCtx.setTransform(1,0,0,1,0,0);visCtx.globalAlpha=1}
