@@ -2,8 +2,9 @@ const JAMENDO_CLIENT_ID='56d30c95';
 const API_URL='https://api.jamendo.com/v3.0/tracks/';
 const RADIO_API='https://de1.api.radio-browser.info/json';
 const CORS_PROXIES=[
-'https://corsproxy.io/?url=',
-'https://api.allorigins.win/raw?url='
+'https://api.allorigins.win/raw?url=',
+'https://proxy.cors.dev/?url=',
+'https://api.cors.lol/?url='
 ];
 const DEFAULT_RADIO=[
 {name:'Radio Paradise Main',desc:'Eclectic',url:'https://stream.radioparadise.com/mp3-192',icon:'🏝️'},
