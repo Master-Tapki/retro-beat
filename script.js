@@ -1,8 +1,10 @@
 const JAMENDO_CLIENT_ID='56d30c95';
 const API_URL='https://api.jamendo.com/v3.0/tracks/';
-const AUDIUS_API='https://api.audius.co/v1';
-const AUDIUS_APP='RetroBeat';
-const IA_API='https://archive.org';
+const RADIO_API='https://de1.api.radio-browser.info/json';
+const CORS_PROXIES=[
+'https://corsproxy.io/?url=',
+'https://api.allorigins.win/raw?url='
+];
 const DEFAULT_RADIO=[
 {name:'Radio Paradise Main',desc:'Eclectic',url:'https://stream.radioparadise.com/mp3-192',icon:'🏝️'},
 {name:'Radio Paradise Mellow',desc:'Chill',url:'https://stream.radioparadise.com/mellow-192',icon:'🌅'},
@@ -45,8 +47,7 @@ const compressorToggle=$('compressorToggle'),compressorVal=$('compressorVal');
 const playlistModal=$('playlistModal'),modalPlaylists=$('modalPlaylists'),modalCloseBtn=$('modalCloseBtn');
 const toastEl=$('toast'),installBtn=$('installBtn');
 const visualizer=$('visualizer'),visCtx=visualizer.getContext('2d');
-const milkdrop=$('milkdrop');
-const visModeIndicator=$('visModeIndicator');
+const milkdrop=$('milkdrop'),visModeIndicator=$('visModeIndicator');
 const peakL=$('peakL'),peakR=$('peakR');
 const skinBtn=$('skinBtn'),skinModal=$('skinModal'),skinModalCloseBtn=$('skinModalCloseBtn');
 const skinGrid=$('skinGrid'),importSkinBtn=$('importSkinBtn'),exportSkinBtn=$('exportSkinBtn');
@@ -79,10 +80,8 @@ let savedCrossfade=parseInt(localStorage.getItem('crossfade')||'0');
 let savedVisMode=localStorage.getItem('visMode')||'bars';
 let customSkins=JSON.parse(localStorage.getItem('customSkins')||'[]');
 let customRadio=JSON.parse(localStorage.getItem('customRadio')||'[]');
-
 const defaultFx={compressorOn:false,compThreshold:-24,compRatio:4,compAttack:10,compRelease:250,compMakeup:0,reverbOn:false,reverbMix:30,reverbSize:5,delayOn:false,delayTime:300,delayFeedback:40,delayMix:30,distortionOn:false,distortionAmount:20};
 let fxState={...defaultFx,...JSON.parse(localStorage.getItem('fxState')||'null')};
-
 let audioCtx=null,sourceNode=null,eqFilters=[],preampGain=null,pannerNode=null;
 let analyser=null,analyserL=null,analyserR=null,splitter=null;
 let eqConnected=false,animationId=null,eqEnabled=savedEqEnabled;
@@ -95,7 +94,6 @@ let isCrossfading=false;
 let firebaseConfig=JSON.parse(localStorage.getItem('firebaseConfig')||'null');
 let firebaseDb=null,firebaseUserId=localStorage.getItem('firebaseUserId')||'default-user';
 if(firebaseConfig&&firebaseConfig.databaseURL)firebaseDb=firebaseConfig.databaseURL.replace(/\/$/,'');
-
 const EQ_FREQ=[60,150,400,1000,2400,15000];
 const EQ_LABELS=['60','150','400','1K','2.4K','15K'];
 const EQ_PRESETS={'Flat':[0,0,0,0,0,0],'Bass':[8,6,3,0,0,0],'Rock':[5,3,-1,-2,3,5],'Pop':[-1,2,5,4,1,-1],'Jazz':[4,2,-1,2,5,4],'Vocal':[-2,-1,3,5,4,2],'Techno':[6,4,1,0,4,6]};
@@ -141,82 +139,61 @@ radioBtn.addEventListener('click',()=>{renderRadioList();radioModal.classList.re
 radioModalCloseBtn.addEventListener('click',()=>radioModal.classList.add('hidden'));
 radioModal.addEventListener('click',e=>{if(e.target===radioModal)radioModal.classList.add('hidden')});
 
-// ============ SEARCH: JAMENDO + AUDIUS + INTERNET ARCHIVE ============
+async function fetchWithProxy(targetUrl){
+    for(const proxy of CORS_PROXIES){
+        try{
+            const url=proxy+encodeURIComponent(targetUrl);
+            const r=await fetch(url,{signal:AbortSignal.timeout(8000)});
+            if(!r.ok)continue;
+            const text=await r.text();
+            return JSON.parse(text);
+        }catch(e){continue}
+    }
+    throw new Error('All proxies failed');
+}
+
 async function loadTracks(q=''){
     try{
         const p=new URLSearchParams({client_id:JAMENDO_CLIENT_ID,format:'json',limit:20,include:'musicinfo',audioformat:'mp32',order:'popularity_total'});
         if(q)p.append('search',q);else p.append('tags','pop');
-        const r=await fetch(`${API_URL}?${p}`);
-        const d=await r.json();
+        const targetUrl=`${API_URL}?${p}`;
+        const d=await fetchWithProxy(targetUrl);
         return (d.results||[]).map(t=>({...t,source:'jamendo'}));
-    }catch(e){return[]}
+    }catch(e){console.error('Jamendo error:',e);return[]}
 }
-async function searchAudius(q){
+
+async function searchRadioBrowser(q){
     if(!q||!q.trim())return[];
     try{
-        const url=`${AUDIUS_API}/tracks/search?query=${encodeURIComponent(q)}&app_name=${AUDIUS_APP}&limit=15`;
-        const r=await fetch(url);
-        if(!r.ok)throw new Error('HTTP '+r.status);
-        const d=await r.json();
-        return (d.data||[]).map(t=>({
-            id:'audius-'+t.id,
-            name:t.title||'Unknown',
-            artist_name:t.user?.name||t.user?.handle||'Audius',
-            audio:`${AUDIUS_API}/tracks/${t.id}/stream?app_name=${AUDIUS_APP}`,
-            image:t.artwork?.['150x150']||t.artwork?.['480x480']||'https://via.placeholder.com/200/232323/ff8800?text=🎵',
-            source:'audius',
-            duration:t.duration
+        const r=await fetch(`${RADIO_API}/stations/search?name=${encodeURIComponent(q)}&limit=15&hidebroken=true`);
+        if(!r.ok)return[];
+        const stations=await r.json();
+        return stations.filter(s=>s.url_resolved).map(s=>({
+            id:'radio-'+s.stationuuid,
+            name:s.name,
+            artist_name:s.country||'Radio',
+            audio:s.url_resolved,
+            image:s.favicon||'https://via.placeholder.com/200/232323/ff8800?text=📻',
+            source:'radio',
+            isRadio:true
         }));
-    }catch(e){console.error('Audius:',e);return[]}
+    }catch(e){console.error('RadioBrowser:',e);return[]}
 }
-async function searchInternetArchive(q){
-    if(!q||!q.trim())return[];
-    try{
-        const searchUrl=`${IA_API}/advancedsearch.php?q=${encodeURIComponent(q)}&fl[]=identifier&fl[]=title&fl[]=creator&rows=8&output=json&mediatype=audio`;
-        const r=await fetch(searchUrl);
-        if(!r.ok)throw new Error('HTTP '+r.status);
-        const d=await r.json();
-        const docs=d.response?.docs||[];
-        const tracks=[];
-        for(const doc of docs.slice(0,4)){
-            try{
-                const metaResp=await fetch(`${IA_API}/metadata/${doc.identifier}`);
-                const meta=await metaResp.json();
-                const files=(meta.files||[]).filter(f=>f.name&&(f.name.endsWith('.mp3')||f.format==='VBR MP3'));
-                for(const file of files.slice(0,2)){
-                    tracks.push({
-                        id:'ia-'+doc.identifier+'-'+file.name,
-                        name:(doc.title||file.name).replace(/\.mp3$/i,''),
-                        artist_name:doc.creator||'Internet Archive',
-                        audio:`${IA_API}/download/${doc.identifier}/${encodeURIComponent(file.name)}`,
-                        image:'https://via.placeholder.com/200/232323/ff8800?text=📼',
-                        source:'archive'
-                    });
-                }
-            }catch(e){}
-        }
-        return tracks;
-    }catch(e){console.error('IA:',e);return[]}
-}
+
 async function searchAllSources(q){
     showToast('🔍 Поиск...');
-    const [jam,aud,ia]=await Promise.allSettled([
-        loadTracks(q),
-        searchAudius(q),
-        searchInternetArchive(q)
-    ]);
+    const [jam,radio]=await Promise.allSettled([loadTracks(q),searchRadioBrowser(q)]);
     const j=jam.status==='fulfilled'?jam.value:[];
-    const a=aud.status==='fulfilled'?aud.value:[];
-    const i=ia.status==='fulfilled'?ia.value:[];
-    const all=[...j,...a,...i];
+    const r=radio.status==='fulfilled'?radio.value:[];
+    const all=[...j,...r];
     if(all.length===0){showToast('❌ Ничего не найдено');return}
     tracks=all;
     currentPlaylistContext='search';
     renderTrackCards(tracksList,tracks,'search');
-    showToast(`✅ J:${j.length} A:${a.length} IA:${i.length}`);
+    showToast(`✅ Музыка:${j.length} Радио:${r.length}`);
 }
 
-function renderTrackCards(container,list,context){container.innerHTML='';if(list.length===0){container.innerHTML='<div class="pl-loading">Empty</div>';return}list.forEach((t,i)=>{const c=document.createElement('div');c.className='track-card';const isF=favorites.some(f=>f.id===t.id);const num=String(i+1).padStart(2,'0');const srcBadge=t.source==='audius'?'🎧':t.source==='archive'?'📼':t.source==='jamendo'?'🎵':'';c.innerHTML=`<span class="track-index">${num}</span><img src="${t.image||'https://via.placeholder.com/100'}" onerror="this.src='https://via.placeholder.com/100'"><div class="track-info"><div class="title">${srcBadge} ${escapeHtml(t.name)}</div><div class="artist">${escapeHtml(t.artist_name)}</div></div><div class="card-actions"><button class="like-btn ${isF?'liked':''}">${isF?'❤️':'🤍'}</button><button class="add-btn">➕</button></div>`;c.querySelector('.like-btn').addEventListener('click',e=>{e.stopPropagation();toggleFavorite(t,c.querySelector('.like-btn'))});c.querySelector('.add-btn').addEventListener('click',e=>{e.stopPropagation();openAddToPlaylistModal(t)});c.addEventListener('click',()=>playFromContext(list,i,context));container.appendChild(c)});highlightCurrent()}
+function renderTrackCards(container,list,context){container.innerHTML='';if(list.length===0){container.innerHTML='<div class="pl-loading">Empty</div>';return}list.forEach((t,i)=>{const c=document.createElement('div');c.className='track-card';const isF=favorites.some(f=>f.id===t.id);const num=String(i+1).padStart(2,'0');const badge=t.source==='radio'?'📻':t.source==='jamendo'?'🎵':'';c.innerHTML=`<span class="track-index">${num}</span><img src="${t.image||'https://via.placeholder.com/100'}" onerror="this.src='https://via.placeholder.com/100'"><div class="track-info"><div class="title">${badge} ${escapeHtml(t.name)}</div><div class="artist">${escapeHtml(t.artist_name)}</div></div><div class="card-actions"><button class="like-btn ${isF?'liked':''}">${isF?'❤️':'🤍'}</button><button class="add-btn">➕</button></div>`;c.querySelector('.like-btn').addEventListener('click',e=>{e.stopPropagation();toggleFavorite(t,c.querySelector('.like-btn'))});c.querySelector('.add-btn').addEventListener('click',e=>{e.stopPropagation();openAddToPlaylistModal(t)});c.addEventListener('click',()=>playFromContext(list,i,context));container.appendChild(c)});highlightCurrent()}
 function highlightCurrent(){document.querySelectorAll('.track-card').forEach(c=>c.classList.remove('playing'));if(!isRadio&&currentIndex>=0&&tracks[currentIndex]){document.querySelectorAll('.track-card').forEach(c=>{const t=c.querySelector('.title')?.textContent;const a=c.querySelector('.artist')?.textContent;if(t&&t.includes(tracks[currentIndex].name)&&a===tracks[currentIndex].artist_name){c.classList.add('playing')}});const isF=favorites.some(f=>f.id===tracks[currentIndex].id);likeBtn.textContent=isF?'❤️':'🤍';likeBtn.classList.toggle('active',isF)}}
 function playFromContext(list,i,ctx){if(isRadio){isRadio=false;progressBar.disabled=false;currentRadioIndex=-1}tracks=[...list];currentPlaylistContext=ctx;buildQueue();playTrack(i)}
 function buildQueue(){playQueue=[...tracks.map((_,i)=>i)];if(shuffleMode){for(let i=playQueue.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[playQueue[i],playQueue[j]]=[playQueue[j],playQueue[i]]}const ci=playQueue.indexOf(currentIndex);if(ci>0)[playQueue[0],playQueue[ci]]=[playQueue[ci],playQueue[0]]}}
@@ -224,7 +201,6 @@ function playTrack(i,cf=false){if(i<0||i>=tracks.length)return;currentIndex=i;co
 function crossfadeToTrack(nt){if(isCrossfading)return;isCrossfading=true;const dur=savedCrossfade*1000,steps=30,st=dur/steps,sv=audio.volume;let s=0;const fo=setInterval(()=>{s++;audio.volume=Math.max(0,sv*(1-s/steps));if(s>=steps){clearInterval(fo);audio.src=nt.audio;audio.volume=0;audio.play().then(()=>{let is2=0;const tv=volumeBar.value/100;const fi=setInterval(()=>{is2++;audio.volume=Math.min(tv,tv*(is2/steps));if(is2>=steps){clearInterval(fi);audio.volume=tv;isCrossfading=false}},st)});trackTitleEl.textContent=nt.name;trackArtistEl.textContent=nt.artist_name;npTitleEl.textContent=nt.name;npArtistEl.textContent=nt.artist_name;coverEl.src=nt.image||'https://via.placeholder.com/100';highlightCurrent();updateMediaSession(nt)}},st);showToast(`CROSSFADE ${savedCrossfade}s`)}
 function checkCrossfade(){if(!audio.duration||isRadio||savedCrossfade===0||isCrossfading)return;const r=audio.duration-audio.currentTime;if(r<=savedCrossfade&&r>0.1){const ni=getNextIndex();if(ni>=0){currentIndex=ni;crossfadeToTrack(tracks[ni])}}}
 crossfadeBar.addEventListener('input',()=>{savedCrossfade=parseInt(crossfadeBar.value);crossfadeVal.textContent=savedCrossfade+'s';localStorage.setItem('crossfade',savedCrossfade)});
-
 function getNextIndex(){if(tracks.length===0)return-1;if(shuffleMode){const p=playQueue.indexOf(currentIndex);if(p<playQueue.length-1)return playQueue[p+1];return repeatMode==='all'?playQueue[0]:-1}if(currentIndex<tracks.length-1)return currentIndex+1;if(repeatMode==='all')return 0;return-1}
 function getPrevIndex(){if(tracks.length===0)return-1;if(audio.currentTime>3){audio.currentTime=0;return currentIndex}if(shuffleMode){const p=playQueue.indexOf(currentIndex);if(p>0)return playQueue[p-1];return repeatMode==='all'?playQueue[playQueue.length-1]:-1}if(currentIndex>0)return currentIndex-1;if(repeatMode==='all')return tracks.length-1;return-1}
 playBtn.addEventListener('click',()=>{if(isRadio){if(isPlaying){audio.pause();isPlaying=false;playBtn.textContent='▶'}else{audio.play();isPlaying=true;playBtn.textContent='⏸'}updateNativePlayback();return}if(currentIndex===-1&&tracks.length>0){buildQueue();playTrack(0);return}if(isPlaying){audio.pause();isPlaying=false;playBtn.textContent='▶'}else{audio.play();isPlaying=true;playBtn.textContent='⏸'}updateNativePlayback()});
